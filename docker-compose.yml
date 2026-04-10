@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  ca-init:
+    build:
+      context: ./ca
+    container_name: securelink-ca
+    volumes:
+      - ./ca:/ca
+      - shared_volume:/shared_volume
+    working_dir: /ca
+    networks:
+      - vpn_net
+
+  vpn-server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: vpn-server
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - shared_volume:/etc/openvpn/shared:ro
+    depends_on:
+      ca-init:
+        condition: service_completed_successfully
+    networks:
+      - vpn_net
+
+  filial-norte:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    container_name: filial-norte
+    environment:
+      - CLIENT_NAME=filial_norte
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - shared_volume:/etc/openvpn/shared:ro
+    depends_on:
+      vpn-server:
+        condition: service_started
+    networks:
+      - vpn_net
+
+  filial-sul:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    container_name: filial-sul
+    environment:
+      - CLIENT_NAME=filial_sul
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - shared_volume:/etc/openvpn/shared:ro
+    depends_on:
+      vpn-server:
+        condition: service_started
+    networks:
+      - vpn_net
+
+volumes:
+  shared_volume:
+
+networks:
+  vpn_net:
+    driver: bridge
